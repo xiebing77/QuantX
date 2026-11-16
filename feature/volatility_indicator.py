@@ -2,51 +2,43 @@ import talib
 from . import *
 
 
-def ATR_C(high, low, close, tp=14):
-    atr = talib.ATR(high, low, close, timeperiod=tp)
-    return atr / close * 10000
+def calc_ATR(feature_keys, df, params):
+    return talib.ATR(df[feature_keys.high], df[feature_keys.low],
+                     df[feature_keys.close], timeperiod=int(params))
+
+def calc_NATR(feature_keys, df, params):
+    return talib.NATR(df[feature_keys.high], df[feature_keys.low],
+                     df[feature_keys.close], timeperiod=int(params))
+
+def calc_ATR_C(feature_keys, df, params):
+    atr = calc_ATR(feature_keys, df, params)
+    return atr / df[feature_keys.close] * 1000
+
+def calc_atr_accel(feature_keys, df, params):
+    """
+    params: (atr_period, change_period)
+    波动率变化率：当前ATR相对 change_period 前的ATR
+    """
+    atr_period, change_period = params
+    atr_c = calc_ATR_C(feature_keys, df, atr_period)
+    ratio = atr_c / atr_c.shift(int(change_period)) - 1
+    return ratio.replace([np.inf, -np.inf], np.nan)
+
+def calc_atr_rel(feature_keys, df, params):
+    """
+    波动率相对强度: 当前 ATR / 过去 base_period 的平均 ATR - 1
+    """
+    atr_period, base_period = params
+    atr = calc_ATR(feature_keys, df, atr_period)
+    base = atr.rolling(int(base_period)).mean().shift(1)
+    return (atr / base - 1).replace([np.inf, -np.inf], np.nan)
 
 
-def calc_volatility_indicators(quoter, config, df, calc_all,
-        key_open, key_high, key_low, key_close, key_volume, key_oi, prefix='', trial=None):
-    key_xs = []
+CALC_VOLATILITY_FUNCS = {
+    'ATR': calc_ATR,
+    'NATR': calc_NATR,
 
-    name = 'ATR'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 14)
-    if key_high and key_x:
-        df[key_x] = talib.ATR(df[key_high], df[key_low], df[key_close], timeperiod=tp)
-        key_xs.append(key_x)
-
-    name = 'ATR_C'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 14)
-    if key_high and key_x:
-        df[key_x] = ATR_C(df[key_high], df[key_low], df[key_close], tp)
-        key_xs.append(key_x)
-
-    name = 'vol_accel'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 5)
-    if key_high and key_x:
-        atr_c = ATR_C(df[key_high], df[key_low], df[key_close], n)
-        df[key_x] = atr_c - atr_c.shift(n)
-        key_xs.append(key_x)
-
-    name = 'ATR_M'
-    fp, sp, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 20, 60)
-    if key_high and key_x:
-        atr = talib.ATR(df[key_high], df[key_low], df[key_close], timeperiod=fp)
-        df[key_x] = atr / atr.rolling(sp).mean() -1
-        key_xs.append(key_x)
-
-    name = 'NATR'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 14)
-    if key_high and key_x:
-        df[key_x] = talib.NATR(df[key_high], df[key_low], df[key_close], timeperiod=tp)
-        key_xs.append(key_x)
-
-    name = 'TRANGE'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = talib.TRANGE(df[key_high], df[key_low], df[key_close])
-        key_xs.append(key_x)
-
-    return key_xs
+    'ATR_C': calc_ATR_C,
+    'atr_accel': calc_atr_accel,
+    'atr_rel': calc_atr_rel,
+}

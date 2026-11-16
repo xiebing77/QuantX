@@ -1,66 +1,53 @@
 import talib
 from . import *
 
-def calc_book_indicators(quoter, config, df, calc_all, key_bid, key_bid_size, key_ask, key_ask_size, prefix='', trial=None):
-    key_xs = []
 
-    name = 'size.imb'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        bid_size = df[key_bid_size]
-        bid_price = df[key_bid]
-        ask_size = df[key_ask_size]
-        ask_price = df[key_ask]
+def calc_size_imb(feature_keys, df, params=[]):
+    #print(feature_keys.bid, feature_keys.bid_size, feature_keys.ask, feature_keys.ask_size)
 
-        size_diff = (bid_size - ask_size) / (bid_size + ask_size)
-        price_diff = (ask_price - bid_price) / (bid_price + ask_price)
-        df[key_x] = size_diff / price_diff
-        key_xs.append(key_x)
+    bid_size =  df[feature_keys.bid_size]
+    bid_price = df[feature_keys.bid]
+    ask_size =  df[feature_keys.ask_size]
+    ask_price = df[feature_keys.ask]
 
-    name = 'wpr.ema'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 16)
-    if key_x:
-        wpr = WPR(df[key_bid], df[key_bid_size], df[key_ask], df[key_ask_size])
-        df[key_x] = 1 - EMA(wpr, n)/wpr
-        key_xs.append(key_x)
+    size_diff = (bid_size - ask_size) / (bid_size + ask_size)
+    price_diff = (ask_price - bid_price) / (bid_price + ask_price)
+    return size_diff / price_diff
 
-    name = 'WPR'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        wpr = WPR(df[key_bid], df[key_bid_size], df[key_ask], df[key_ask_size])
-        df[key_x] = wpr
-        key_xs.append(key_x)
 
-    name = 'WPR_robust'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        wpr = WPR_robust(df[key_bid], df[key_bid_size], df[key_ask], df[key_ask_size])
-        df[key_x] = wpr
-        key_xs.append(key_x)
+def calc_WPR(feature_keys, df, params=[]):
+    return WPR(df[feature_keys.bid], df[feature_keys.bid_size], df[feature_keys.ask], df[feature_keys.ask_size])
 
-    name = 'spread'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        df[key_x] = df[key_ask] - df[key_bid]
-        key_xs.append(key_x)
+def calc_WPR_EMA(feature_keys, df, params):
+    wpr = calc_WPR(feature_keys, df)
+    n = params
+    return 1 - EMA(wpr, n)/wpr
 
-    name = 'spread_radio'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        wpr = WPR(df[key_bid], df[key_bid_size], df[key_ask], df[key_ask_size])
-        df[key_x] = (df[key_ask] - df[key_bid]) / wpr
-        key_xs.append(key_x)
+def calc_WPR_robust(feature_keys, df, params=[]):
+    return WPR_robust(df[feature_keys.bid], df[feature_keys.bid_size], df[feature_keys.ask], df[feature_keys.ask_size])
 
-    name = 'size.r'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        df[key_x] = df[key_ask_size] / df[key_bid_size]
-        key_xs.append(key_x)
+def calc_spread(feature_keys, df, params=[]):
+    return df[feature_keys.ask] - df[feature_keys.bid]
 
-    name = 'depth_imbalance'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        df[key_x] = (df[key_bid_size] - df[key_ask_size]) / (df[key_bid_size] + df[key_ask_size])
-        key_xs.append(key_x)
+def calc_spread_radio(feature_keys, df, params=[]):
+    spread  = calc_spread(feature_keys, df)
+    wpr = calc_WPR(feature_keys, df)
+    return spread / wpr
 
-    return key_xs
+def calc_size_r(feature_keys, df, params=[]):
+    return df[feature_keys.ask_size] / df[feature_keys.bid_size]
+
+def calc_depth_imbalance(feature_keys, df, params=[]):
+    return (df[feature_keys.bid_size] - df[feature_keys.ask_size]) / (df[feature_keys.bid_size] + df[feature_keys.ask_size])
+
+
+CALC_BOOK_FUNCS = {
+    'size.imb': calc_size_imb,
+    'WPR': calc_WPR,
+    'wpr.ema': calc_WPR_EMA,
+    'WPR_robust': calc_WPR_robust,
+    'spread': calc_spread,
+    'spread_radio': calc_spread_radio,
+    'size.r': calc_size_r,
+    'depth_imbalance': calc_depth_imbalance
+}

@@ -2,142 +2,32 @@ import numpy as np
 import pandas as pd
 
 
-def get_feature_key(name, config, prefix, calc_all, trial):
-    key_x = f'{prefix}{name}'
-    if calc_all:
-        return f'{prefix}{name}'
+class FeatureKeys:
+    def __init__(self, key_open, key_high, key_low, key_close, key_volume, key_oi):
+        self.open = key_open
+        self.high = key_high
+        self.low = key_low
+        self.close = key_close
+        self.volume = key_volume
+        self.oi = key_oi
 
-    if not trial:
-        if not name in config:
-            return ''
-        return f'{prefix}{name}'
-
-    if name in config:
-        f_cfg = config[name]
-    #elif ' '+name in config:
-    #    f_cfg = config[' '+name]
-    else:
-        return ''
-
-    use_switch = trial.suggest_categorical('use_'+key_x, [True, False])
-    if not use_switch:
-        return ''
-    return f'{prefix}{name}'
+    def set_book(self, key_bid, key_bid_size, key_ask, key_ask_size):
+        self.bid = key_bid
+        self.bid_size = key_bid_size
+        self.ask = key_ask
+        self.ask_size = key_ask_size
 
 
-def get_feature_1p0(name, config, prefix, calc_all, trial, tp):
-    if calc_all:
-        return tp, f'{prefix}{name}_{tp}'
-
-    if not trial:
-        if not name in config:
-            return np.nan, ''
-        if 'period' in config[name]:
-            tp = config[name]['period']
-        return tp, f'{prefix}{name}_{tp}'
-
-    if name in config:
-        f_cfg = config[name]
-    elif ' '+name in config:
-        f_cfg = config[' '+name]
-    else:
-        return np.nan, ''
-
-    use_switch = trial.suggest_categorical('use_'+name, [True, False])
-    if not use_switch:
-        return np.nan, ''
-
-    if not 'range' in f_cfg:
-        return tp, f'{prefix}{name}_{tp}'
-    r_cfg = f_cfg['range']
-    tp = trial.suggest_int(name, r_cfg[0], r_cfg[1], step=r_cfg[2])
-    return tp, f'{prefix}{name}'
-
-
-def get_feature_1p(name, config, prefix, calc_all, trial, tp):
-    key_x = f'{prefix}{name}'
-    if calc_all:
-        return tp, f'{prefix}{name}_{tp}'
-
-    if not trial:
-        if not name in config:
-            return np.nan, ''
-        if 'period' in config[name]:
-            tp = config[name]['period']
-        return tp, f'{prefix}{name}_{tp}'
-
-    if name in config:
-        f_cfg = config[name]
-    #elif ' '+name in config:
-    #    f_cfg = config[' '+name]
-    else:
-        return np.nan, ''
-        f_cfg = None
-
-    use_switch = trial.suggest_categorical('use_'+key_x, [True, False])
-    if not use_switch:
-        return np.nan, ''
-
-    if f_cfg and 'range' in f_cfg:
-        r_cfg = f_cfg['range']
-        start = r_cfg[0]
-        stop  = r_cfg[1]
-        step  = r_cfg[2]
-    else:
-        start = tp
-        stop  = tp * 4
-        step  = tp
-
-    tp = trial.suggest_int(key_x, start, stop, step=step)
-    return tp, f'{prefix}{name}'
-
-
-def get_feature_2p(name, config, prefix, calc_all, trial, fp, sp):
-    key_x = f'{prefix}{name}'
-    if calc_all:
-        return fp, sp, f'{prefix}{name}_{fp}_{sp}'
-
-    if not trial:
-        if not name in config:
-            return np.nan, np.nan, ''
-        if 'periods' in config[name]:
-            fp = config[name]['periods'][0]
-            sp = config[name]['periods'][1]
-        return fp, sp, f'{prefix}{name}_{fp}_{sp}'
-
-    if name in config:
-        f_cfg = config[name]
-    #elif ' '+name in config:
-    #    f_cfg = config[' '+name]
-    else:
-        return np.nan, np.nan, ''
-
-    use_switch = trial.suggest_categorical('use_'+key_x, [True, False])
-    if not use_switch:
-        return np.nan, np.nan, ''
-
-    if not  'fast_range' in f_cfg or not 'k_range' in f_cfg:
-        return fp, sp, f'{prefix}{name}_{fp}_{sp}'
-
-    fr_cfg = f_cfg['fast_range']
-    start = fr_cfg[0]
-    stop  = fr_cfg[1]
-    step  = fr_cfg[2]
-    fp = trial.suggest_int(key_x+'_fast', start, stop, step=step)
-
-    kr_cfg = f_cfg['k_range']
-    start = kr_cfg[0]
-    stop  = kr_cfg[1]
-    step  = kr_cfg[2]
-    k = trial.suggest_float(key_x+'_k', start, stop, step=step)
-
-    trial.set_user_attr(f'{key_x}_params', {
-        'fp': fp,
-        'k': k
-    })
-
-    sp = int(fp * k)
-    return fp, sp, f'{prefix}{name}'
+def calc_indicators(call_infos, key_xs, CALC_FUNCS, feature_keys, config, df, prefix=''):
+    for call_info, key_x in zip(call_infos, key_xs):
+        name, params = call_info
+        #print(f'{name}: {params};  {key_x}')
+        calc = CALC_FUNCS[name]
+        series = calc(feature_keys, df, params)
+        #key_x = f'{name}'
+        df[key_x] = series
+    #print(df.head(1))
+    #print(df.tail(1))
 
 
 def HIGHEST(high, N):

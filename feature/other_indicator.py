@@ -1,295 +1,237 @@
 import talib
 from . import *
 
-def calc_other_indicators(quoter, config, df, calc_all,
-        key_open, key_high, key_low, key_close, key_volume, key_oi, prefix='', trial=None):
-    key_xs = []
 
-    name = 'ret'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        if trial:
-            f_cfg = config[name]
-            shift = trial.suggest_categorical(f'{key_x}_shift', f_cfg['shift'])
-        else:
-            shift = config.get(name, {}).get('shift', 1) if name in config else 1
+def calc_ret(feature_keys, df, params):
+    shift = int(params)
+    return (df[feature_keys.close] / df[feature_keys.close].shift(shift) - 1) * 10000
 
-        key_x = f'{key_x}_{shift}'
-        df[key_x] = (df[key_close] / df[key_close].shift(shift) - 1) * 10000
-        key_xs.append(key_x)
 
-    name = 'ma-slope'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        if trial:
-            f_cfg = config[name]
-            window = trial.suggest_categorical(f'{key_x}_window', f_cfg['window'])
-            shift = trial.suggest_categorical(f'{key_x}_shift',  f_cfg['shift'])
+def calc_ma_slope(feature_keys, df, params):
+    window, shift = params
+    ma = df[feature_keys.close].rolling(int(window)).mean()
+    pre_ma = ma.shift(int(shift))
+    return (ma - pre_ma) / pre_ma / int(shift) * 10000
 
-            trial.set_user_attr(f'{key_x}_params', {
-                'window': window,
-                'shift': shift
-            })
-        else:
-            defaults = {'window': 20, 'shift': 3}
-            f_cfg = config.get(name, {}) if name in config else {}
-            window = f_cfg.get('window', defaults['window'])
-            shift = f_cfg.get('shift', defaults['shift'])
 
-        key_x = f'{key_x}_{window}_{shift}'
-        ma = df[key_close].rolling(window).mean()
-        pre_ma = ma.shift(shift)
-        df[key_x] = (ma - pre_ma) / pre_ma / shift * 10000
-        key_xs.append(key_x)
+def calc_CLV(feature_keys, df, params):
+    return CLV(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close])
 
-    name = 'CLV'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = CLV(df[key_high], df[key_low], df[key_close])
-        key_xs.append(key_x)
 
-    name = 'CV'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 10)
-    if key_x:
-        df[key_x] = CV(df[key_high], df[key_low], n)
-        key_xs.append(key_x)
+def calc_CV(feature_keys, df, params):
+    n = int(params)
+    return CV(df[feature_keys.high], df[feature_keys.low], n)
 
-    name = 'DBCD'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = DBCD(df[key_close])
-        key_xs.append(key_x)
 
-    name = 'PB'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = PB(df[key_close], n)
-        key_xs.append(key_x)
+def calc_DBCD(feature_keys, df, params):
+    return DBCD(df[feature_keys.close])
 
-    name = 'BW'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = BW(df[key_close], n)
-        key_xs.append(key_x)
 
-    name = 'KDJ'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 9)
-    if key_x:
-        k, d, j = KDJ(df[key_high], df[key_low], df[key_close], n)
-        df[key_x] = j
-        key_xs.append(key_x)
+def calc_PB(feature_keys, df, params):
+    n = int(params)
+    return PB(df[feature_keys.close], n)
 
-    name = 'CMF'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 21)
-    if key_x:
-        df[key_x] = CMF(df[key_high], df[key_low], df[key_close], df[key_volume], n)
-        key_xs.append(key_x)
 
-    name = 'CMF_intraday'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 21)
-    if key_x:
-        df[key_x] = CMF_intraday(df[key_high], df[key_low], df[key_close], df[key_volume], n)
-        key_xs.append(key_x)
+def calc_BW(feature_keys, df, params):
+    n = int(params)
+    return BW(df[feature_keys.close], n)
 
-    name = 'CR'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = CR(df[key_high], df[key_low], df[key_close], n)
-        key_xs.append(key_x)
 
-    name = 'MassIndex'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 9)
-    if key_x:
-        df[key_x] = MassIndex(df[key_high], df[key_low], n)
-        key_xs.append(key_x)
+def calc_KDJ(feature_keys, df, params):
+    n = int(params)
+    k, d, j = KDJ(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], n)
+    return j
 
-    name = 'MassIndex_intraday'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 9)
-    if key_x:
-        df[key_x] = MassIndex_intraday(df[key_high], df[key_low], n)
-        key_xs.append(key_x)
 
-    name = 'ElderPowerRatio'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 13)
-    if key_x:
-        df[key_x] = ElderPowerRatio(df[key_high], df[key_low], df[key_close], n)
-        key_xs.append(key_x)
+def calc_CMF(feature_keys, df, params):
+    n = int(params)
+    return CMF(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close],
+               df[feature_keys.volume], n)
 
-    name = 'BarAmplitude'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_x:
-        df[key_x] = BarAmplitude(df[key_high], df[key_low], df[key_close])
-        key_xs.append(key_x)
 
-    name = 'UOS'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = UOS(df[key_high], df[key_low], df[key_close], M=7, N=14, O=28)
-        key_xs.append(key_x)
+def calc_CMF_intraday(feature_keys, df, params):
+    n = int(params)
+    return CMF_intraday(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close],
+                        df[feature_keys.volume], n)
 
-    name = 'UOS_intraday'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = UOS_intraday(df[key_high], df[key_low], df[key_close], M=7, N=14, O=28)
-        key_xs.append(key_x)
 
-    name = 'ASIR'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = ASIR(df[key_open], df[key_high], df[key_low], df[key_close], n)
-        key_xs.append(key_x)
+def calc_CR(feature_keys, df, params):
+    n = int(params)
+    return CR(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], n)
 
-    name = 'ASIR_intraday'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = ASIR_intraday(df[key_open], df[key_high], df[key_low], df[key_close], n)
-        key_xs.append(key_x)
 
-    name = 'UI'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 10)
-    if key_x:
-        df[key_x] = UI(df[key_close], n)
-        key_xs.append(key_x)
+def calc_MassIndex(feature_keys, df, params):
+    n = int(params)
+    return MassIndex(df[feature_keys.high], df[feature_keys.low], n)
 
-    name = 'Hurst'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 10)
-    if key_x:
-        df[key_x] = Hurst(df[key_close], n)
-        key_xs.append(key_x)
 
-    name = 'BIAS_C'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 13)
-    if key_x:
-        df[key_x] = BIAS(df[key_close], n)
-        key_xs.append(key_x)
+def calc_MassIndex_intraday(feature_keys, df, params):
+    n = int(params)
+    return MassIndex_intraday(df[feature_keys.high], df[feature_keys.low], n)
 
-    name = 'BIAS_V'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 13)
-    if key_x:
-        df[key_x] = BIAS(df[key_volume], n)
-        key_xs.append(key_x)
 
-    name = 'BIAS_E_C'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 13)
-    if key_x:
-        df[key_x] = BIAS_E(df[key_close], n)
-        key_xs.append(key_x)
+def calc_ElderPowerRatio(feature_keys, df, params):
+    n = int(params)
+    return ElderPowerRatio(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], n)
 
-    name = 'BIAS_E_V'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 13)
-    if key_x:
-        df[key_x] = BIAS_E(df[key_volume], n)
-        key_xs.append(key_x)
 
-    name = 'nmBIAS_C'
-    n, m, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 10, 30)
-    if key_x:
-        df[key_x] = nmBIAS(df[key_close], n, m)
-        key_xs.append(key_x)
+def calc_BarAmplitude(feature_keys, df, params):
+    return BarAmplitude(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close])
 
-    name = 'nmBIAS_V'
-    n, m, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 10, 30)
-    if key_x:
-        df[key_x] = nmBIAS(df[key_volume], n, m)
-        key_xs.append(key_x)
 
-    name = 'nmBIAS_E_C'
-    n, m, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 10, 30)
-    if key_x:
-        df[key_x] = nmBIAS_E(df[key_close], n, m)
-        key_xs.append(key_x)
+def calc_UOS(feature_keys, df, params):
+    return UOS(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close],
+               M=7, N=14, O=28)
 
-    name = 'nmBIAS_E_V'
-    n, m, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 10, 30)
-    if key_x:
-        df[key_x] = nmBIAS_E(df[key_volume], n, m)
-        key_xs.append(key_x)
 
-    name = 'OI_diff_ratio'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = OI_diff_ratio(df[key_oi], n)
-        key_xs.append(key_x)
+def calc_UOS_intraday(feature_keys, df, params):
+    return UOS_intraday(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close],
+                        M=7, N=14, O=28)
 
-    name = 'OI_diff_ratio_intraday'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = OI_diff_ratio_intraday(df[key_oi], n)
-        key_xs.append(key_x)
 
-    name = 'OI_diff_ratio_atr'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_x:
-        df[key_x] = OI_diff_ratio_atr(df[key_oi], df[key_high], df[key_low], n)
-        key_xs.append(key_x)
+def calc_ASIR(feature_keys, df, params):
+    n = int(params)
+    return ASIR(df[feature_keys.open], df[feature_keys.high], df[feature_keys.low],
+                df[feature_keys.close], n)
 
-    name = 'OIV'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = OIV(df[key_volume], df[key_oi])
-        key_xs.append(key_x)
 
-    name = 'VOI'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = VOI(df[key_volume], df[key_oi])
-        key_xs.append(key_x)
+def calc_ASIR_intraday(feature_keys, df, params):
+    n = int(params)
+    return ASIR_intraday(df[feature_keys.open], df[feature_keys.high], df[feature_keys.low],
+                         df[feature_keys.close], n)
 
-    name = 'MA-EMA'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 16)
-    if key_x:
-        a = talib.MA(df[key_close], timeperiod=tp)
-        b = talib.EMA(df[key_close], timeperiod=tp)
-        df[key_x] = a / b - 1
-        key_xs.append(key_x)
 
-    '''
-    name = 'EMA-DEMA'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 16)
-    if key_x:
-        a = talib.EMA(df[key_close], timeperiod=tp)
-        b = talib.DEMA(df[key_close], timeperiod=tp)
-        df[key_x] = a / b - 1
-        key_xs.append(key_x)
-    '''
+def calc_UI(feature_keys, df, params):
+    n = int(params)
+    return UI(df[feature_keys.close], n)
 
-    name = 'KAMA-EMA'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 16)
-    if key_x:
-        a = talib.KAMA(df[key_close], timeperiod=tp)
-        b = talib.EMA(df[key_close], timeperiod=tp)
-        df[key_x] = a / b - 1
-        key_xs.append(key_x)
-    '''
-    name = 'MAMA-EMA'
-    if calc_all or name in config:
-        if name in config and 'period' in config[name]:
-            tp = config[name]['period']
-        else:
-            fl = 0
-            sl = 0
-        key_x = '%s_%s_%s' % (name, fl, sl)
-        a = talib.MAMA(df[key_close], fastlimit=fl, slowlimit=sl)
-        b = talib.EMA(df[key_close], timeperiod=tp)
-        df[key_x] = a / b - 1
-        key_xs.append(key_x)
-    '''
-    name = 'WMA-EMA'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 16)
-    if key_x:
-        a = talib.WMA(df[key_close], timeperiod=tp)
-        b = talib.EMA(df[key_close], timeperiod=tp)
-        df[key_x] = a / b - 1
-        key_xs.append(key_x)
-    '''
-    name = 'SAR-MIDPRICE'
-    tp, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 16)
-    if key_x:
-        a = talib.SAR(df[key_high], df[key_low], acceleration=0, maximum=0)
-        b = talib.MIDPRICE(df[key_high], df[key_low], timeperiod=tp)
-        df[key_x] = a / b - 1
-        key_xs.append(key_x)
-    '''
 
-    return key_xs
+def calc_Hurst(feature_keys, df, params):
+    n = int(params)
+    return Hurst(df[feature_keys.close], n)
 
+
+def calc_BIAS_C(feature_keys, df, params):
+    n = int(params)
+    return BIAS(df[feature_keys.close], n)
+
+
+def calc_BIAS_V(feature_keys, df, params):
+    n = int(params)
+    return BIAS(df[feature_keys.volume], n)
+
+
+def calc_BIAS_E_C(feature_keys, df, params):
+    n = int(params)
+    return BIAS_E(df[feature_keys.close], n)
+
+
+def calc_BIAS_E_V(feature_keys, df, params):
+    n = int(params)
+    return BIAS_E(df[feature_keys.volume], n)
+
+
+def calc_nmBIAS_C(feature_keys, df, params):
+    n, m = params
+    return nmBIAS(df[feature_keys.close], n, m)
+
+
+def calc_nmBIAS_V(feature_keys, df, params):
+    n, m = params
+    return nmBIAS(df[feature_keys.volume], n, m)
+
+
+def calc_nmBIAS_E_C(feature_keys, df, params):
+    n, m = params
+    return nmBIAS_E(df[feature_keys.close], n, m)
+
+
+def calc_nmBIAS_E_V(feature_keys, df, params):
+    n, m = params
+    return nmBIAS_E(df[feature_keys.volume], n, m)
+
+
+def calc_OI_diff_ratio(feature_keys, df, params):
+    n = int(params)
+    return OI_diff_ratio(df[feature_keys.oi], n)
+
+
+def calc_OI_diff_ratio_intraday(feature_keys, df, params):
+    n = int(params)
+    return OI_diff_ratio_intraday(df[feature_keys.oi], n)
+
+
+def calc_OI_diff_ratio_atr(feature_keys, df, params):
+    n = int(params)
+    return OI_diff_ratio_atr(df[feature_keys.oi], df[feature_keys.high],
+                             df[feature_keys.low], n)
+
+
+def calc_OIV(feature_keys, df, params=None):
+    return OIV(df[feature_keys.volume], df[feature_keys.oi])
+
+
+def calc_VOI(feature_keys, df, params=None):
+    return VOI(df[feature_keys.volume], df[feature_keys.oi])
+
+
+def calc_MA_E(feature_keys, df, params):
+    tp = int(params)
+    a = talib.MA(df[feature_keys.close], timeperiod=tp)
+    b = talib.EMA(df[feature_keys.close], timeperiod=tp)
+    return a / b - 1
+
+
+def calc_KAMA_E(feature_keys, df, params):
+    tp = int(params)
+    a = talib.KAMA(df[feature_keys.close], timeperiod=tp)
+    b = talib.EMA(df[feature_keys.close], timeperiod=tp)
+    return a / b - 1
+
+
+def calc_WMA_E(feature_keys, df, params):
+    tp = int(params)
+    a = talib.WMA(df[feature_keys.close], timeperiod=tp)
+    b = talib.EMA(df[feature_keys.close], timeperiod=tp)
+    return a / b - 1
+
+
+CALC_OTHER_FUNCS = {
+    'ret':              calc_ret,
+    'ma-slope':         calc_ma_slope,
+    'CLV':              calc_CLV,
+    'CV':               calc_CV,
+    'DBCD':             calc_DBCD,
+    'PB':               calc_PB,
+    'BW':               calc_BW,
+    'KDJ':              calc_KDJ,
+    'CMF':              calc_CMF,
+    'CMF_intraday':     calc_CMF_intraday,
+    'CR':               calc_CR,
+    'MassIndex':        calc_MassIndex,
+    'MassIndex_intraday': calc_MassIndex_intraday,
+    'ElderPowerRatio':  calc_ElderPowerRatio,
+    'BarAmplitude':     calc_BarAmplitude,
+    'UOS':              calc_UOS,
+    'UOS_intraday':     calc_UOS_intraday,
+    'ASIR':             calc_ASIR,
+    'ASIR_intraday':    calc_ASIR_intraday,
+    'UI':               calc_UI,
+    'Hurst':            calc_Hurst,
+    'BIAS_C':           calc_BIAS_C,
+    'BIAS_V':           calc_BIAS_V,
+    'BIAS_E_C':         calc_BIAS_E_C,
+    'BIAS_E_V':         calc_BIAS_E_V,
+    'nmBIAS_C':         calc_nmBIAS_C,
+    'nmBIAS_V':         calc_nmBIAS_V,
+    'nmBIAS_E_C':       calc_nmBIAS_E_C,
+    'nmBIAS_E_V':       calc_nmBIAS_E_V,
+    'OI_diff_ratio':    calc_OI_diff_ratio,
+    'OI_diff_ratio_intraday': calc_OI_diff_ratio_intraday,
+    'OI_diff_ratio_atr': calc_OI_diff_ratio_atr,
+    'OIV':              calc_OIV,
+    'VOI':              calc_VOI,
+    'MA-EMA':           calc_MA_E,
+    'KAMA-EMA':         calc_KAMA_E,
+    'WMA-EMA':          calc_WMA_E,
+}

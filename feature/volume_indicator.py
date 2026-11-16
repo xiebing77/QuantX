@@ -1,90 +1,77 @@
 import talib
 from . import *
 
-def calc_volume_indicators(quoter, config, df, calc_all,
-        key_open, key_high, key_low, key_close, key_volume, key_oi, prefix='', trial=None):
-    key_xs = []
 
-    name = 'AD'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = talib.AD(df[key_high], df[key_low], df[key_close], df[key_volume])
-        key_xs.append(key_x)
+def calc_AD(feature_keys, df, params):
+    return talib.AD(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], df[feature_keys.volume])
 
-    name = 'ADER'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 3)
-    if key_high and key_x:
-        AD = talib.AD(df[key_high], df[key_low], df[key_close], df[key_volume])
-        df[key_x] = AD / EMA(AD, n) - 1
-        key_xs.append(key_x)
+def calc_ADOSC(feature_keys, df, params):
+    fp, sp = params
+    return talib.ADOSC(df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], df[feature_keys.volume],
+                        fastperiod=fp, slowperiod=sp)
 
-    name = 'ADOSC'
-    fp, sp, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 3, 10)
-    if key_high and key_x:
-        df[key_x] = talib.ADOSC(df[key_high], df[key_low], df[key_close], df[key_volume],
-                               fastperiod=fp, slowperiod=sp)
-        key_xs.append(key_x)
+def calc_OBV(feature_keys, df, params):
+    return talib.OBV(df[feature_keys.close], df[feature_keys.volume])
 
-    name = 'OBV'
-    key_x = get_feature_key(name, config, prefix, calc_all, trial)
-    if key_high and key_x:
-        df[key_x] = talib.OBV(df[key_close], df[key_volume])
-        key_xs.append(key_x)
+def calc_EMV(feature_keys, df, params):
+    n = params
+    return EMV(df[feature_keys.high], df[feature_keys.low], df[feature_keys.volume], n)
 
-    name = 'OBVER'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 4)
-    if key_high and key_x:
-        OBV = talib.OBV(df[key_close], df[key_volume])
-        df[key_x] = OBV / EMA(OBV, n) - 1
-        key_xs.append(key_x)
+def calc_EMV_intraday(feature_keys, df, params):
+    n = params
+    return EMV_intraday(df[feature_keys.high], df[feature_keys.low], df[feature_keys.volume], n)
 
-    name = 'EMV'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 14)
-    if key_high and key_x:
-        emv = EMV(df[key_high], df[key_low], df[key_volume], n)
-        df[key_x] = emv
-        key_xs.append(key_x)
+def calc_WVAD(feature_keys, df, params):
+    n = params
+    return WVAD(df[feature_keys.open], df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], df[feature_keys.volume], n)
 
-    name = 'EMV_intraday'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 14)
-    if key_high and key_x:
-        emv = EMV_intraday(df[key_high], df[key_low], df[key_volume], n)
-        df[key_x] = emv
-        key_xs.append(key_x)
+def calc_WVAD_intraday(feature_keys, df, params):
+    n = params
+    return WVAD_intraday(df[feature_keys.open], df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], df[feature_keys.volume], n)
 
-    name = 'WVAD'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 12)
-    if key_high and key_x:
-        wvad = WVAD(df[key_open], df[key_high], df[key_low], df[key_close], df[key_volume], 12)
-        df[key_x] = wvad
-        key_xs.append(key_x)
+def calc_WVADR(feature_keys, df, params):
+    n, m = params
+    return WVADR(df[feature_keys.open], df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], df[feature_keys.volume], n, m)
 
-    name = 'WVAD_intraday'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 12)
-    if key_high and key_x:
-        wvad = WVAD_intraday(df[key_open], df[key_high], df[key_low], df[key_close], df[key_volume], n)
-        df[key_x] = wvad
-        key_xs.append(key_x)
+def calc_WVADR_intraday(feature_keys, df, params):
+    n, m = params
+    return WVADR_intraday(df[feature_keys.open], df[feature_keys.high], df[feature_keys.low], df[feature_keys.close], df[feature_keys.volume], n, m)
 
-    name = 'WVADR'
-    n, m, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 12, 24)
-    if key_high and key_x:
-        wvadr = WVADR(df[key_open], df[key_high], df[key_low], df[key_close], df[key_volume], n, m)
-        df[key_x] = wvadr
-        key_xs.append(key_x)
+def calc_VOLR(feature_keys, df, params):
+    n = params
+    return df[feature_keys.volume] / df[feature_keys.volume].rolling(n).mean()
 
-    name = 'WVADR_intraday'
-    n, m, key_x = get_feature_2p(name, config, prefix, calc_all, trial, 12, 24)
-    if key_high and key_x:
-        wvadr = WVADR_intraday(df[key_open], df[key_high], df[key_low], df[key_close], df[key_volume], n, m)
-        df[key_x] = wvadr
-        key_xs.append(key_x)
+def calc_vol_accel(feature_keys, df, params):
+    # 成交量放大
+    n = int(params)
+    vol_ma = df[feature_keys.volume].rolling(n).mean()
+    ratio = df[feature_keys.volume] / vol_ma - 1
+    return ratio.replace([np.inf, -np.inf], np.nan)
 
-    name = 'VOLR'
-    n, key_x = get_feature_1p(name, config, prefix, calc_all, trial, 20)
-    if key_high and key_x:
-        volr = df[key_volume] / df[key_volume].rolling(n).mean()
-        df[key_x] = volr
-        key_xs.append(key_x)
+def calc_ADER(feature_keys, df, params):
+    AD = calc_AD(feature_keys, df, params)
+    n = params
+    return AD / EMA(AD, n) - 1
 
-    return key_xs
+def calc_OBVER(feature_keys, df, params):
+    OBV = calc_OBV(feature_keys, df, params)
+    n = params
+    return OBV / EMA(OBV, n) - 1
+
+
+CALC_VOLUME_FUNCS = {
+    'AD':    calc_AD,
+    'ADOSC': calc_ADOSC,
+    'OBV':   calc_OBV,
+    'EMV':            calc_EMV,
+    'EMV_intraday':   calc_EMV_intraday,
+    'WVAD':           calc_WVAD,
+    'WVAD_intraday':  calc_WVAD_intraday,
+    'WVADR':          calc_WVADR,
+    'WVADR_intraday': calc_WVADR_intraday,
+    'VOLR':           calc_VOLR,
+    'vol_accel':      calc_vol_accel,
+
+    'ADER':  calc_ADER,
+    'OBVER': calc_OBVER
+}

@@ -7,6 +7,7 @@ location = lambda x: os.path.join(
 #db_name = location('database/main.db')
 #quote_db_name = "quantx_quote"
 datas_path = '../../data/'
+cache_path = '../../cache/'
 contract_info_name = "contractes.json"
 trade_db_name = "quantx"
 mongo_user = os.environ.get('MONGO_USER')
