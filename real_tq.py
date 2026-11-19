@@ -133,6 +133,9 @@ def tq_loop(strategy, cell_id):
         interval_secs.append(interval_sec)
         interval_timedeltas.append(interval_timedelta)
 
+        strategy.set_ts_live(interval)
+        strategy.ts_live[interval].update(df)
+
     trade_engine = strategy.trade_engine
     log.info('cell_id: {},  pst: {}'.format(cell_id, trade_engine.get_position(cell_id)))
 
@@ -304,7 +307,7 @@ def tq_run():
     model_palams = config['cluster'][cell_cluster_name][cell_cluster_model]
     log.info(model_palams)
     threshold = cell['threshold']
-    if threshold not in model_palams['thresholds']:
+    if threshold not in model_palams['selected_thresholds']:
         log.warning('threshold not in config')
         exit(1)
 

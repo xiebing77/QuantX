@@ -79,6 +79,11 @@ def tq_loop(strategy, cell_id, realtime_gen):
         interval_secs.append(interval_sec)
         interval_timedeltas.append(interval_timedelta)
 
+        strategy.set_ts_live(interval)
+        df_ts = strategy.ts_live[interval].update(df)
+        print(f'ts live init and update')
+        print(df_ts)
+
     trade_engine = strategy.trade_engine
     log.info('cell_id: {},  pst: {}'.format(cell_id, trade_engine.get_position(cell_id)))
 
@@ -248,7 +253,7 @@ def tq_run():
     model_palams = config['cluster'][cell_cluster_name][cell_cluster_model]
     log.info(model_palams)
     threshold = cell['threshold']
-    if threshold not in model_palams['thresholds']:
+    if threshold not in model_palams['selected_thresholds']:
         log.warning('threshold not in config')
         exit(1)
 
@@ -329,9 +334,10 @@ def tq_run():
         log.info(tick_df.head(5))
         log.info(tick_df.tail(15))
 
+        window = strategy.window
         from common.tick_to_kline import KLineGenerator
         realtime_gen = KLineGenerator(symbol, intervals=strategy.intervals, need_book=True,
-                                    exchange=exchange, window=strategy.window)
+                                    exchange=exchange, window=window)
         has_new_klines = realtime_gen.update_realtime(tick_df)
         if not any(has_new_klines.values()):
             exit(1)
@@ -343,8 +349,11 @@ def tq_run():
         cur_k_open_time = exchange.get_time_from_data_ts(cur_k[key_open_time]) if cur_k else None
         log.info(kline_df.head(5))
         log.info(kline_df.tail(15))
-        log.info(f'completed_kline_df len: {len(kline_df)};   current_kline open time: {cur_k_open_time}')
-        if len(kline_df) >= strategy.window:
+        len_kdf = len(kline_df)
+        log.info(f'completed_kline_df len: {len_kdf};   current_kline open time: {cur_k_open_time}')
+        if len_kdf < window/3:
+            days += 3
+        elif len_kdf >= window:
             break
 
     while True:

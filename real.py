@@ -212,8 +212,8 @@ def real_list(args):
 
     init_exchanges(cells)
 
-    title_head_fmt = "%-25s  %12s  %18s  %16s  %36s"
-    head_fmt       = "%-25s  %12s  %7.2f%% (%3d/%3d)  %8.1f(%6.2f%%) (%6.2f%%, %6.2f%%, %6.2f%%, %6.2f%%)"
+    title_head_fmt = "%-30s  %12s  %18s  %16s  %36s"
+    head_fmt       = "%-30s  %12s  %7.2f%% (%3d/%3d)  %8.1f(%6.2f%%) (%6.2f%%, %6.2f%%, %6.2f%%, %6.2f%%)"
 
     title_pst_fmt = "%16s  %16s  %16s  %20s  %14s  %32s  %32s  %11s"
     pst_fmt       = title_pst_fmt#"%18s  %18f  %18f  %12f"
