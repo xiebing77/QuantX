@@ -8,9 +8,6 @@ from tsfresh.utilities.dataframe_functions import impute, roll_time_series
 from tsfresh.feature_extraction.settings import from_columns
 from collections import OrderedDict
 
-MAX_TIMESHIFT = 48      # 默认值，外部可覆盖
-MIN_TIMESHIFT = 12
-
 
 # ============================================================
 # 原有函数保持不变
@@ -125,8 +122,7 @@ def trim_extracted2(extracted, start_time):
 # 训练侧：特征提取
 # ============================================================
 def tsfresh_extracted(data_key, df, value_cols,
-                      max_timeshift=MAX_TIMESHIFT,
-                      min_timeshift=MIN_TIMESHIFT):
+                      max_timeshift, min_timeshift):
     from QuantX.setup import cache_path
     sid = f'{data_key}_{max_timeshift}_{min_timeshift}'
     f_name = f'{cache_path}/tsfresh_features_{sid}.parquet'
@@ -152,7 +148,7 @@ def tsfresh_extracted(data_key, df, value_cols,
     df_rolled = roll_time_series(
         df_long,
         column_id='id', column_sort='datetime', column_kind='kind',
-        rolling_direction=-1,
+        rolling_direction = 1, # （t-n ~ t） 取1
         max_timeshift=max_timeshift, min_timeshift=min_timeshift,
         n_jobs=1
     )
@@ -196,8 +192,8 @@ def tsfresh_extracted(data_key, df, value_cols,
 # 实盘辅助：加载训练产物（bundle，含窗口参数）
 # ============================================================
 def load_tsfresh_artifacts(data_key,
-                           max_timeshift=MAX_TIMESHIFT,
-                           min_timeshift=MIN_TIMESHIFT):
+                           max_timeshift,
+                           min_timeshift):
     """
     加载训练侧保存的全部产物，返回可以直接 ** 展开给 IncrementalTsfreshExtractor 的 dict。
     """
@@ -236,10 +232,10 @@ class IncrementalTsfreshExtractor:
     """
 
     def __init__(self, kind_to_fc,
+                 max_timeshift,     # ★ 保留参数，支持多套窗口
+                 min_timeshift,
                  feature_cols=None,
                  impute_medians=None,
-                 max_timeshift=MAX_TIMESHIFT,     # ★ 保留参数，支持多套窗口
-                 min_timeshift=MIN_TIMESHIFT,
                  n_jobs=1,
                  cache_size=None):
         self.kind_to_fc = kind_to_fc

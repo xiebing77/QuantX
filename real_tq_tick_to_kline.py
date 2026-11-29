@@ -79,10 +79,11 @@ def tq_loop(strategy, cell_id, realtime_gen):
         interval_secs.append(interval_sec)
         interval_timedeltas.append(interval_timedelta)
 
-        strategy.set_ts_live(interval)
-        df_ts = strategy.ts_live[interval].update(df)
-        print(f'ts live init and update')
-        print(df_ts)
+        if strategy.use_ts:
+            strategy.set_ts_live(interval)
+            df_ts = strategy.ts_live[interval].update(df)
+            print(f'ts live init and update')
+            print(df_ts)
 
     trade_engine = strategy.trade_engine
     log.info('cell_id: {},  pst: {}'.format(cell_id, trade_engine.get_position(cell_id)))
